@@ -60,9 +60,7 @@ module Katello
 
     def self.of_type(type, include_other = false)
       if include_other
-        where.not(
-          :errata_type => [Erratum::SECURITY, Erratum::BUGZILLA, Erratum::ENHANCEMENT].flatten
-          ).or(where(:errata_type => type))
+        where.not(:errata_type => TYPES).or(where(:errata_type => type))
       else
         where(:errata_type => type)
       end

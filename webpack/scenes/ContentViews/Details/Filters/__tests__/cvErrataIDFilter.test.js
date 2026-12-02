@@ -34,6 +34,35 @@ const renderOptions = {
 };
 const withCVRoute = component => <Route path="/content_views/:id([0-9]+)#/filters/:filterId([0-9]+)">{component}</Route>;
 
+test('ID selection requests all explicit types and offers separate choices', async () => {
+  const cvFilterScope = nockInstance
+    .get(cvFilterDetailsPath)
+    .query(true)
+    .reply(200, cvFilterDetails);
+  const cvFiltersScope = nockInstance.get(cvFiltersPath).query(true).reply(200, cvFilterFixtures);
+  const requestedTypes = [];
+  const errataScope = nockInstance.get(errataPath).query((params) => {
+    requestedTypes.push(params['types[]'] || params.types);
+    return true;
+  }).reply(200, allErrata);
+  const autocompleteScope = mockAutocomplete(nockInstance, autocompleteUrl);
+  const { getByText, getByLabelText } = renderWithRedux(withCVRoute(<ContentViewFilterDetails
+    cvId={1}
+    details={details}
+  />), renderOptions);
+
+  await patientlyWaitFor(() => expect(getByText(cvFilterDetails.name)).toBeInTheDocument());
+  expect(requestedTypes).toContainEqual(['enhancement', 'security', 'bugfix', 'recommended', 'optional', 'other']);
+  await patientlyWaitFor(() => expect(getByText('Errata type')).toBeInTheDocument());
+  fireEvent.click(getByText('Errata type'));
+  expect(getByLabelText('recommended_selection')).toBeInTheDocument();
+  expect(getByLabelText('optional_selection')).toBeInTheDocument();
+  assertNockRequest(cvFilterScope);
+  assertNockRequest(cvFiltersScope);
+  assertNockRequest(errataScope);
+  assertNockRequest(autocompleteScope);
+});
+
 test('Can enable and disable add filter button', async (done) => {
   const { name: cvFilterName } = cvFilterDetails;
   const cvFilterScope = nockInstance

@@ -4,7 +4,11 @@ module Katello
 
     ERRATA_TYPES = { 'bugfix' => _('Bug Fix'),
                      'enhancement' => _('Enhancement'),
-                     'security' => _('Security') }.with_indifferent_access
+                     'security' => _('Security'),
+                     'recommended' => _('Recommended'),
+                     'optional' => _('Optional') }.with_indifferent_access
+
+    DEFAULT_TYPES = ['bugfix', 'enhancement', 'security'].freeze
 
     has_many :erratum_rules, :dependent => :destroy, :foreign_key => :content_view_filter_id,
                              :class_name => "Katello::ContentViewErratumFilterRule"

@@ -211,6 +211,26 @@ const CVErrataDateFilterContent = ({
                     </p>
                   </SelectOption>
                   <SelectOption
+                    aria-label="recommended_selection"
+                    isDisabled={singleSelection('recommended') || !hasPermission(permissions, 'edit_content_views')}
+                    key="recommended"
+                    value="recommended"
+                  >
+                    <p style={{ marginTop: '4px' }}>
+                      {__('Recommended')}
+                    </p>
+                  </SelectOption>
+                  <SelectOption
+                    aria-label="optional_selection"
+                    isDisabled={singleSelection('optional') || !hasPermission(permissions, 'edit_content_views')}
+                    key="optional"
+                    value="optional"
+                  >
+                    <p style={{ marginTop: '4px' }}>
+                      {__('Optional')}
+                    </p>
+                  </SelectOption>
+                  <SelectOption
                     isDisabled={singleSelection('other') || !hasPermission(permissions, 'edit_content_views')}
                     key="other"
                     value="other"

@@ -41,7 +41,7 @@ module Katello
 
     def default_types
       if errata_id.nil? && types.blank?
-        self.types = ContentViewErratumFilter::ERRATA_TYPES.keys
+        self.types = ContentViewErratumFilter::DEFAULT_TYPES.dup
       end
     end
   end

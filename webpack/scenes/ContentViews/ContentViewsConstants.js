@@ -85,6 +85,6 @@ export const ALL_STATUSES = 'All';
 export const REPOSITORY_TYPES = 'REPOSITORY_TYPES';
 export const FILTER_TYPES = ['rpm', 'package_group', 'erratum_date', 'erratum_id', 'docker', 'modulemd'];
 
-export const ERRATA_TYPES = ['enhancement', 'security', 'bugfix'];
+export const ERRATA_TYPES = ['enhancement', 'security', 'bugfix', 'recommended', 'optional'];
 
 export default CONTENT_VIEWS_KEY;

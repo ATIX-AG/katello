@@ -44,6 +44,10 @@ test('Can display errata-date filter rule and edit', async (done) => {
     expect(getAllByText('ANY')).toHaveLength(2);
     expect(getByLabelText('save_filter_rule')).toHaveAttribute('aria-disabled', 'true');
   });
+  fireEvent.click(getByText('Errata type'));
+  expect(getByLabelText('recommended_selection')).not.toBeChecked();
+  expect(getByLabelText('optional_selection')).not.toBeChecked();
+  fireEvent.click(getByText('Errata type'));
   fireEvent.change(getByLabelText('start_date_input'), { target: { value: '08/15/1990' } });
   fireEvent.change(getByLabelText('end_date_input'), { target: { value: '08/15/2020' } });
   await patientlyWaitFor(() => {
@@ -69,4 +73,38 @@ test('Can display errata-date filter rule and edit', async (done) => {
   useSelectorMock.mockClear();
   assertNockRequest(ruleEditScope);
   done();
+});
+
+test.each(['recommended', 'optional'])('Can explicitly save %s without expanding legacy types', async (type) => {
+  const useSelectorMock = jest.spyOn(reactRedux, 'useSelector');
+  useSelectorMock.mockReturnValue(cvFilterDetails);
+  const ruleEditScope = nockInstance
+    .put(cvErrataDateRuleEditPath, {
+      id: 35,
+      content_view_filter_id: '36',
+      start_date: null,
+      end_date: null,
+      types: ['enhancement', 'security', type],
+      date_type: 'issued',
+      allow_other_types: false,
+    })
+    .reply(200, cvFilterDetails);
+
+  const { getByText, getByLabelText } = renderWithRedux(<CVErrataDateFilterContent
+    cvId={1}
+    filterId="36"
+    showAffectedRepos={false}
+    setShowAffectedRepos={() => { }}
+    details={details}
+  />);
+
+  fireEvent.click(getByText('Errata type'));
+  expect(getByLabelText(`${type}_selection`)).not.toBeChecked();
+  fireEvent.click(getByLabelText(`${type}_selection`));
+  await patientlyWaitFor(() => {
+    expect(getByLabelText('save_filter_rule')).toHaveAttribute('aria-disabled', 'false');
+  });
+  fireEvent.click(getByLabelText('save_filter_rule'));
+  await patientlyWaitFor(() => assertNockRequest(ruleEditScope));
+  useSelectorMock.mockRestore();
 });

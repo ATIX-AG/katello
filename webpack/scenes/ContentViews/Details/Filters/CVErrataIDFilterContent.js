@@ -50,6 +50,8 @@ import SelectableDropdown from '../../../../components/SelectableDropdown/Select
 import { dateFormat, dateParse } from './CVErrataDateFilterContent';
 import { hasPermission } from '../../helpers';
 
+const ALL_ERRATA_TYPES = [...ERRATA_TYPES, 'other'];
+
 const CVErrataIDFilterContent = ({
   cvId, filterId, showAffectedRepos, setShowAffectedRepos, details,
 }) => {
@@ -78,11 +80,11 @@ const CVErrataIDFilterContent = ({
   const hasNotAddedSelected = rows.some(({ selected, added }) => selected && !added);
   const [statusSelected, setStatusSelected] = useState(ALL_STATUSES);
   const [typeSelectOpen, setTypeSelectOpen] = useState(false);
-  const [selectedTypes, setSelectedTypes] = useState([...ERRATA_TYPES, 'other']);
+  const [selectedTypes, setSelectedTypes] = useState(ALL_ERRATA_TYPES);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const activeFilters = [statusSelected, selectedTypes, startDate, endDate];
-  const defaultFilters = [ALL_STATUSES, ERRATA_TYPES, '', ''];
+  const defaultFilters = [ALL_STATUSES, ALL_ERRATA_TYPES, '', ''];
   const [apiStartDate, setApiStartDate] = useState('');
   const [apiEndDate, setApiEndDate] = useState('');
   const [dateType, setDateType] = useState('issued');
@@ -249,7 +251,7 @@ const CVErrataIDFilterContent = ({
   const resetFilters = () => {
     setValidStartDate('');
     setValidEndDate('');
-    setSelectedTypes(ERRATA_TYPES);
+    setSelectedTypes(ALL_ERRATA_TYPES);
     setDateType('issued');
     setStatusSelected(ALL_STATUSES);
   };
@@ -257,7 +259,7 @@ const CVErrataIDFilterContent = ({
   const resetFiltersDisabled =
     startDate === '' &&
     endDate === '' &&
-    isEqual(selectedTypes, ERRATA_TYPES) &&
+    isEqual(selectedTypes, ALL_ERRATA_TYPES) &&
     dateType === 'issued' &&
     statusSelected === ALL_STATUSES;
 
@@ -350,7 +352,17 @@ const CVErrataIDFilterContent = ({
                           {__('Bugfix')}
                         </p>
                       </SelectOption>
-                      <SelectOption isDisabled={singleSelection('bugfix')} key="other" value="other">
+                      <SelectOption aria-label="recommended_selection" isDisabled={singleSelection('recommended')} key="recommended" value="recommended">
+                        <p style={{ marginTop: '4px' }}>
+                          {__('Recommended')}
+                        </p>
+                      </SelectOption>
+                      <SelectOption aria-label="optional_selection" isDisabled={singleSelection('optional')} key="optional" value="optional">
+                        <p style={{ marginTop: '4px' }}>
+                          {__('Optional')}
+                        </p>
+                      </SelectOption>
+                      <SelectOption isDisabled={singleSelection('other')} key="other" value="other">
                         <p style={{ marginTop: '4px' }}>
                           {__('Other')}
                         </p>

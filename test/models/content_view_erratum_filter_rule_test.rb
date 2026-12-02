@@ -111,7 +111,7 @@ module Katello
       @rule.errata_id = nil
       @rule.start_date = @start_date
       @rule.save!
-      assert_equal @rule.types, ContentViewErratumFilter::ERRATA_TYPES.keys
+      assert_equal ['bugfix', 'enhancement', 'security'], @rule.reload.types
     end
   end
 end

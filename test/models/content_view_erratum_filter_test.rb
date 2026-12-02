@@ -265,5 +265,109 @@ module Katello
 
       assert_equal [rpm3.pulp_id], filter.content_unit_pulp_ids(@repo)
     end
+
+    def test_content_unit_pulp_ids_by_explicit_types_for_inclusion_and_exclusion_filters
+      rpms = @repo.rpms.first(3)
+      @repo.errata = ['recommended', 'optional', 'feature'].zip(rpms).map do |type, rpm|
+        erratum = Erratum.new(:pulp_id => "raw-type-#{type}", :errata_id => "RAW-TYPE-#{type}",
+                              :errata_type => type, :updated => '2019-06-01')
+        erratum.packages << ErratumPackage.new(:filename => rpm.filename, :name => type, :nvrea => type)
+        erratum
+      end
+
+      [true, false].each do |inclusion|
+        filter = FactoryBot.create(:katello_content_view_erratum_filter, :inclusion => inclusion)
+        rule = FactoryBot.create(:katello_content_view_erratum_filter_rule, :filter => filter,
+                                 :types => ['bugfix'], :start_date => '2019-01-01', :end_date => '2020-01-01')
+        assert_empty filter.reload.content_unit_pulp_ids(@repo)
+
+        rule.update!(:types => ['enhancement'])
+        assert_empty filter.reload.content_unit_pulp_ids(@repo)
+
+        rule.update!(:types => ['recommended'])
+        assert_equal [rpms[0].pulp_id], filter.reload.content_unit_pulp_ids(@repo)
+
+        rule.update!(:types => ['optional'])
+        assert_equal [rpms[1].pulp_id], filter.reload.content_unit_pulp_ids(@repo)
+
+        rule.update!(:types => [], :allow_other_types => true)
+        assert_equal [rpms[2].pulp_id], filter.reload.content_unit_pulp_ids(@repo)
+      end
+    end
+  end
+
+  class ContentViewErratumFilterTypeMatchingTest < ActiveSupport::TestCase
+    def setup
+      types = ['security', 'bugfix', 'recommended', 'enhancement', 'optional', 'feature', 'vendor-specific', nil]
+      @errata_by_type = types.index_with do |type|
+        Erratum.create!(:pulp_id => "saved-type-filter-#{type || 'null'}", :errata_type => type, :updated => '2019-06-01')
+      end
+      @errata = Erratum.where(:id => @errata_by_type.values.map(&:id))
+    end
+
+    def test_bugfix_does_not_include_recommended
+      assert_matching_errata_types ['bugfix'], ['bugfix']
+    end
+
+    def test_enhancement_does_not_include_optional
+      assert_matching_errata_types ['enhancement'], ['enhancement']
+    end
+
+    def test_recommended_and_optional_can_be_saved_and_selected_explicitly
+      assert_matching_errata_types ['recommended'], ['recommended']
+      assert_matching_errata_types ['optional'], ['optional']
+    end
+
+    def test_security_only_includes_security
+      assert_matching_errata_types ['security'], ['security']
+    end
+
+    def test_other_excludes_all_recognized_types
+      assert_matching_errata_types ['feature', 'vendor-specific'], [], true
+    end
+
+    def test_all_explicit_types_and_other_include_all_non_null_types
+      assert_matching_errata_types @errata_by_type.keys.compact, Erratum::TYPES, true
+    end
+
+    def test_legacy_all_categories_preserve_existing_results
+      assert_matching_errata_types ['security', 'bugfix', 'enhancement', 'feature', 'vendor-specific'],
+        ['security', 'bugfix', 'enhancement'], true
+    end
+
+    def test_date_only_creation_keeps_legacy_default_types
+      rule = FactoryBot.create(:katello_content_view_erratum_filter_rule, :start_date => '2019-01-01')
+      assert_equal ['bugfix', 'enhancement', 'security'], rule.reload.types
+    end
+
+    def test_subset_does_not_include_unselected_categories
+      assert_matching_errata_types ['security', 'bugfix'], ['security', 'bugfix']
+      assert_matching_errata_types ['bugfix', 'feature', 'vendor-specific'], ['bugfix'], true
+    end
+
+    def test_date_bounds_still_apply_to_explicit_types_and_other
+      { 'recommended' => '2018-01-01', 'optional' => '2021-01-01', 'feature' => '2018-01-01' }.each do |type, updated|
+        @errata_by_type.fetch(type).update!(:updated => updated)
+      end
+      assert_matching_errata_types ['security', 'bugfix', 'enhancement', 'vendor-specific'], Erratum::TYPES, true
+    end
+
+    def test_empty_types_preserve_date_only_filtering
+      assert_matching_errata_types @errata_by_type.keys, []
+    end
+
+    private
+
+    def assert_matching_errata_types(expected_types, types, allow_other_types = false)
+      rule = FactoryBot.create(:katello_content_view_erratum_filter_rule,
+                               :types => types, :allow_other_types => allow_other_types,
+                               :start_date => '2019-01-01', :end_date => '2020-01-01')
+      rule.update!(:types => types)
+      filter = rule.filter.reload
+
+      expected_ids = expected_types.map { |type| @errata_by_type.fetch(type).id }
+      assert_equal expected_ids.sort, @errata.where(filter.generate_clauses(nil)).pluck(:id).sort
+      assert_equal types, rule.reload.types
+    end
   end
 end

@@ -159,6 +159,76 @@ module Katello
     end
   end
 
+  class ErratumTypeFilterTest < ActiveSupport::TestCase
+    def setup
+      types = ['security', 'bugfix', 'recommended', 'enhancement', 'optional', 'feature', 'vendor-specific', nil]
+      @errata_by_type = types.index_with do |type|
+        Erratum.create!(:pulp_id => "type-filter-#{type || 'null'}", :errata_type => type)
+      end
+      @errata = Erratum.where(:id => @errata_by_type.values.map(&:id))
+    end
+
+    def test_bugfix_does_not_include_recommended
+      assert_matching_errata_types ['bugfix'], ['bugfix']
+    end
+
+    def test_enhancement_does_not_include_optional
+      assert_matching_errata_types ['enhancement'], ['enhancement']
+    end
+
+    def test_security_only_includes_security
+      assert_matching_errata_types ['security'], ['security']
+    end
+
+    def test_other_excludes_all_recognized_types
+      assert_matching_errata_types ['feature', 'vendor-specific'], [], true
+    end
+
+    def test_all_explicit_types_and_other_include_all_non_null_types
+      assert_matching_errata_types @errata_by_type.keys.compact, Erratum::TYPES, true
+    end
+
+    def test_legacy_all_categories_preserve_existing_results
+      assert_matching_errata_types ['security', 'bugfix', 'enhancement', 'feature', 'vendor-specific'],
+        ['security', 'bugfix', 'enhancement'], true
+    end
+
+    def test_subset_does_not_include_unselected_categories
+      assert_matching_errata_types ['security', 'bugfix'], ['security', 'bugfix']
+      assert_matching_errata_types ['bugfix', 'feature', 'vendor-specific'], ['bugfix'], true
+    end
+
+    def test_direct_raw_types_remain_exact
+      ['recommended', 'optional', 'feature', 'vendor-specific'].each do |type|
+        assert_matching_errata_types [type], type
+      end
+    end
+
+    def test_existing_group_arrays_remain_supported
+      assert_matching_errata_types ['bugfix', 'recommended'], Erratum::BUGZILLA
+      assert_matching_errata_types ['enhancement', 'optional'], Erratum::ENHANCEMENT
+    end
+
+    def test_empty_and_null_type_selections
+      assert_matching_errata_types [], []
+      assert_matching_errata_types [nil], nil
+      assert_matching_errata_types [nil, 'bugfix'], [nil, 'bugfix']
+    end
+
+    def test_selection_is_not_mutated
+      types = ['bugfix', 'optional'].freeze
+      assert_matching_errata_types ['bugfix', 'optional'], types
+      assert_equal ['bugfix', 'optional'], types
+    end
+
+    private
+
+    def assert_matching_errata_types(expected_types, types, include_other = false)
+      expected_ids = expected_types.map { |type| @errata_by_type.fetch(type).id }
+      assert_equal expected_ids.sort, @errata.of_type(types, include_other).pluck(:id).sort
+    end
+  end
+
   class ErratumAvailableTest < ErratumTestBase
     def setup
       super
